@@ -1,0 +1,84 @@
+local dsService = game:GetService("DataStoreService")
+local players = game:GetService("Players")
+
+local ds = dsService:GetDataStore("PlayerData")
+
+local defaultData = { Coins = 0, Level = 1, XP = 0 }
+
+local function loadData(p)
+	local key = "Player_" .. p.UserId
+	local data
+	local success, err
+
+	for i = 1, 5 do
+		success, err = pcall(function()
+			data = ds:GetAsync(key)
+		end)
+		if success then break end
+		task.wait(2)
+	end
+
+	if not success or not data then
+		data = defaultData
+	end
+
+	return data
+end
+
+local function saveData(p, data)
+	local key = "Player_" .. p.UserId
+	local success, err
+
+	for i = 1, 5 do
+		success, err = pcall(function()
+			ds:SetAsync(key, data)
+		end)
+		if success then break end
+		task.wait(2)
+	end
+end
+
+players.PlayerAdded:Connect(function(p)
+	local data = loadData(p)
+
+	local stats = Instance.new("Folder")
+	stats.Name = "leaderstats"
+	stats.Parent = p
+
+	local c = Instance.new("IntValue")
+	c.Name = "Coins"
+	c.Value = data.Coins
+	c.Parent = stats
+
+	local lvl = Instance.new("IntValue")
+	lvl.Name = "Level"
+	lvl.Value = data.Level
+	lvl.Parent = stats
+
+	local xp = Instance.new("IntValue")
+	xp.Name = "XP"
+	xp.Value = data.XP
+	xp.Parent = stats
+end)
+
+players.PlayerRemoving:Connect(function(p)
+	local stats = p:FindFirstChild("leaderstats")
+	local data = {
+		Coins = stats and stats.Coins.Value or 0,
+		Level = stats and stats.Level.Value or 1,
+		XP = stats and stats.XP.Value or 0
+	}
+	saveData(p, data)
+end)
+
+game:BindToClose(function()
+	for _, p in pairs(players:GetPlayers()) do
+		local stats = p:FindFirstChild("leaderstats")
+		local data = {
+			Coins = stats and stats.Coins.Value or 0,
+			Level = stats and stats.Level.Value or 1,
+			XP = stats and stats.XP.Value or 0
+		}
+		saveData(p, data)
+	end
+end)
